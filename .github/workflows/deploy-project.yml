@@ -1,0 +1,68 @@
+name: Deploy Project
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: Deployment id from the admin D1 database
+        required: true
+        type: string
+      project_id:
+        description: Project id
+        required: true
+        type: string
+      project_directory:
+        description: Project directory in this repository
+        required: true
+        type: string
+      project_type:
+        description: worker, pages, static, or portal
+        required: true
+        type: string
+      target_account_id:
+        description: Cloudflare account id
+        required: false
+        type: string
+      target_zone_id:
+        description: Cloudflare zone id
+        required: false
+        type: string
+      target_hostname:
+        description: Custom hostname
+        required: false
+        type: string
+      worker_name:
+        description: Worker or Pages project name
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate project directory
+        run: |
+          test -d "${{ inputs.project_directory }}"
+
+      - name: Show deployment target
+        run: |
+          echo "deployment_id=${{ inputs.deployment_id }}"
+          echo "project_id=${{ inputs.project_id }}"
+          echo "project_directory=${{ inputs.project_directory }}"
+          echo "project_type=${{ inputs.project_type }}"
+          echo "target_hostname=${{ inputs.target_hostname }}"
+
+      - name: Deploy template
+        run: |
+          echo "Project deployment is intentionally left as a template until project conventions are finalized."
+          echo "Add per-project build and wrangler deployment commands here."

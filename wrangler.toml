@@ -1,0 +1,27 @@
+name = "cfworker-scripts-admin"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+workers_dev = false
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+# Wrangler automatically provisions a local D1 database for `wrangler dev`
+# and local D1 commands.
+
+[env.preview]
+name = "cfworker-scripts-admin-preview"
+workers_dev = false
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "cfworker-scripts-admin-preview-db"
+database_id = "1e7002aa-3df0-4cdb-ac25-9daf16398443"
+
+[env.production]
+name = "cfworker-scripts-admin"
+workers_dev = false
+
+[[env.production.d1_databases]]
+binding = "DB"
+# Wrangler automatically provisions the production D1 binding on deploy.
