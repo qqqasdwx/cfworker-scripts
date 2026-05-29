@@ -10,17 +10,23 @@
 CLOUDFLARE_API_TOKEN=...
 CLOUDFLARE_ACCOUNT_ID=...
 PREVIEW_CUSTOM_DOMAIN=...
+ACCESS_ADMIN_EMAILS=...
 ```
 
 `CLOUDFLARE_API_TOKEN` 的最小权限建议是：
 
 - Account: `Workers Scripts Edit`
 - Account: `D1 Edit`
+- Account: `Access: Apps and Policies Edit`
+- Account: `Access: Organizations, Identity Providers, and Groups Read`
+- Account: `Access: Organizations, Identity Providers, and Groups Edit`
 - Zone: `Workers Routes Edit`，限制到 `PREVIEW_CUSTOM_DOMAIN` 所属 Zone
 
 `CLOUDFLARE_ACCOUNT_ID` 需要指向要部署的 Cloudflare 账号。可以使用 `.env.deploy` 文件，也可以直接在 shell 里导出，或临时写在命令前。
 
 `PREVIEW_CUSTOM_DOMAIN` 是这次 CLI 部署要绑定的 preview 自定义域名，只写 hostname，例如 `admin-preview.example.com`。它不是 Cloudflare Worker Variables，不需要提前创建 Worker；部署脚本会通过 `wrangler deploy --domain` 创建/更新 Worker 并发布到这个自定义域名，不使用 `workers.dev`。
+
+`ACCESS_ADMIN_EMAILS` 是管理后台邮箱白名单，多个邮箱用英文逗号分隔，例如 `alice@example.com,bob@example.com`。Access 使用 One-time PIN 登录，用户必须能收到白名单邮箱的一次性验证码。
 
 ## 方式一：使用 env 文件
 
@@ -37,6 +43,7 @@ chmod 600 .env.deploy
 CLOUDFLARE_API_TOKEN=...
 CLOUDFLARE_ACCOUNT_ID=...
 PREVIEW_CUSTOM_DOMAIN=admin-preview.example.com
+ACCESS_ADMIN_EMAILS=admin@example.com
 ```
 
 加载 env 文件并部署：
@@ -50,9 +57,11 @@ npm run deploy:preview
 
 `.env.deploy` 已加入 `.gitignore`，不要提交真实 token。
 
-部署完成后，在 Cloudflare Dashboard 里配置 Worker 变量 `ADMIN_HOST` 时，应填和 `PREVIEW_CUSTOM_DOMAIN` 相同的 hostname。
+部署脚本会自动创建/更新 Cloudflare Access application、One-time PIN identity provider、邮箱白名单 allow policy，并把 `ADMIN_HOST`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 注入 Worker 部署版本。如果目标 Access app 已有其他手工 policy，部署会失败，需要先清理。
 
-Access、`CF_READ_TOKEN`、GitHub token 等其他 Worker 运行时配置不放在 `.env.deploy`。部署后到 Cloudflare Dashboard 的对应 Worker 环境里配置，或确认后用 Wrangler 命令写入。
+这套 Access 配置是仓库提供的默认保护策略。如果你在 Cloudflare Dashboard 里手工改 IdP、policy、域名入口，或关闭 Access，就由你负责确认安全性；后续再次运行部署脚本可能覆盖仓库托管的 app 设置，或因为存在手工 policy 而停止。
+
+`CF_READ_TOKEN`、GitHub token 等其他 Worker 运行时配置不放在 `.env.deploy`。部署后到 Cloudflare Dashboard 的对应 Worker 环境里配置，或确认后用 Wrangler 命令写入。
 
 ## 方式二：命令前临时传变量
 
@@ -62,6 +71,7 @@ Access、`CF_READ_TOKEN`、GitHub token 等其他 Worker 运行时配置不放�
 CLOUDFLARE_API_TOKEN=... \
 CLOUDFLARE_ACCOUNT_ID=... \
 PREVIEW_CUSTOM_DOMAIN=admin-preview.example.com \
+ACCESS_ADMIN_EMAILS=admin@example.com \
 npm run deploy:preview
 ```
 
@@ -71,23 +81,14 @@ npm run deploy:preview
 
 1. 生成项目清单
 2. 远程迁移 D1
-3. 创建/更新 `cfworker-scripts-admin-preview`，并发布到 `PREVIEW_CUSTOM_DOMAIN`
+3. 创建/更新 Cloudflare Access One-time PIN 保护和邮箱白名单 policy
+4. 创建/更新 `cfworker-scripts-admin-preview`，注入 Access 校验变量，并发布到 `PREVIEW_CUSTOM_DOMAIN`
 
 `preview` 是真实线上 Worker，适合验证 Cloudflare Access、Worker Variables、Secrets 和远程 D1 行为。
 
 ## 需要的 Cloudflare Dashboard 配置
 
-部署后，还要到 `cfworker-scripts-admin-preview` 对应的 Cloudflare Dashboard 里配置运行时变量和 Secrets。
-
-如果是测试管理页本身，至少要有：
-
-- `ADMIN_HOST`
-- `ACCESS_TEAM_DOMAIN`
-- `ACCESS_AUD`
-
-`ADMIN_HOST` 必须等于 `.env.deploy` 里的 `PREVIEW_CUSTOM_DOMAIN`。
-
-用户授权由 Cloudflare Access policy 控制。本项目不维护额外邮箱白名单，请在 Access policy 中限制到具体用户、群组或可信邮箱域。
+部署后，还要到 `cfworker-scripts-admin-preview` 对应的 Cloudflare Dashboard 里配置项目部署相关的运行时变量和 Secrets。管理页自身需要的 `ADMIN_HOST`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 已由部署脚本写入。
 
 如果是测试项目配置里的账号和 Zone 下拉框，再加：
 

@@ -24,13 +24,14 @@ DEV_ALLOW_LOCAL_ACCESS=true
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
+- `ACCESS_ADMIN_EMAILS`
 - `ADMIN_HOST`
 - `ACCESS_TEAM_DOMAIN`
 - `ACCESS_AUD`
 
 没有配置时，本地页面会按 fail-closed 方式提示，这是正常行为。
 
-如果你需要测试 Cloudflare Access、远程 D1、或者 Cloudflare Dashboard 变量，请切到 [CLI 部署](./README.cli.md)。
+如果你需要测试 Cloudflare Access、远程 D1、或者 Cloudflare Dashboard 变量，请切到 [CLI 部署](./README.cli.md)。CLI 部署会自动创建/更新 One-time PIN Access application 和邮箱白名单 policy。
 
 ## 可选的 Cloudflare 只读 token
 

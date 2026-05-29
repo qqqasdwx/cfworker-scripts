@@ -4,7 +4,7 @@
 
 管理后台不内置密码登录，只接受 Cloudflare Access 保护后的请求。没有有效 Access JWT，或访问域名不是 `ADMIN_HOST` 时，页面只显示配置提示，所有 `/api/*` 返回 `403`。
 
-用户授权完全交给 Cloudflare Access policy，本项目不再维护额外邮箱白名单。不要把 Access policy 开放给任意邮箱。
+部署脚本会创建/更新仓库托管的 Cloudflare Access application，使用 One-time PIN 登录，并只允许 `ACCESS_ADMIN_EMAILS` 中的邮箱访问。不要把 Access policy 改成 `Everyone`。
 
 ## 目录结构
 
@@ -27,7 +27,7 @@ preview     cfworker-scripts-admin-preview  通过 CLI 执行 npm run deploy:pre
 production  cfworker-scripts-admin          GitHub Actions 自动部署
 ```
 
-两套环境的 Access、Worker Variables、Secrets 都在 Cloudflare Dashboard 里分别配置。仓库启用了 `keep_vars = true`，部署不会清空 Dashboard 中维护的变量。
+两套环境的 Access application 和管理后台校验变量由部署脚本自动配置。其他 Worker Variables、Secrets 仍在 Cloudflare Dashboard 里分别配置。仓库启用了 `keep_vars = true`，部署不会清空 Dashboard 中维护的变量。
 
 管理后台必须部署到受 Cloudflare Access 保护的自定义域名。`workers.dev` 已在 `wrangler.toml` 中关闭，不作为管理后台入口。
 
@@ -41,16 +41,22 @@ GitHub Actions 配置：
 CLOUDFLARE_API_TOKEN      Actions Secret
 CLOUDFLARE_ACCOUNT_ID     Actions Variable 或 Secret
 PRODUCTION_CUSTOM_DOMAIN  Actions Variable，例如 admin.example.com
+ACCESS_ADMIN_EMAILS       Actions Variable 或 Secret，逗号分隔的管理员邮箱白名单
 ```
 
-`CLOUDFLARE_API_TOKEN` 用于部署管理后台、迁移 D1、绑定自定义域名。最小权限建议包含 Account 级 `Workers Scripts Edit`、`D1 Edit`，以及管理域名所属 Zone 的 `Workers Routes Edit`。`deploy-admin.yml` 会先检查这些值，缺少时直接失败，不会部署出没有自定义域名入口的管理后台。
+`CLOUDFLARE_API_TOKEN` 用于部署管理后台、迁移 D1、绑定自定义域名，并配置 Cloudflare Access。最小权限建议包含 Account 级 `Workers Scripts Edit`、`D1 Edit`、`Access: Apps and Policies Edit`、`Access: Organizations, Identity Providers, and Groups Read`、`Access: Organizations, Identity Providers, and Groups Edit`，以及管理域名所属 Zone 的 `Workers Routes Edit`。`deploy-admin.yml` 会先检查这些值，缺少时直接失败，不会部署出没有自定义域名入口或 Access 保护的管理后台。
 
-Cloudflare Worker 运行时配置，preview 和 production 都要分别配置：
+部署脚本会自动注入这些 Worker 运行时校验变量：
 
 ```text
 ADMIN_HOST                文本变量，例如 admin.example.com
 ACCESS_TEAM_DOMAIN        文本变量，例如 your-team.cloudflareaccess.com
 ACCESS_AUD                文本变量，Access 应用的 Audience Tag
+```
+
+其他 Worker 运行时配置，preview 和 production 都要分别配置：
+
+```text
 GITHUB_OWNER              文本变量，GitHub owner 或组织名
 GITHUB_REPO               文本变量，本仓库名
 GITHUB_WORKFLOW_FILE      文本变量，通常是 deploy-project.yml
@@ -59,7 +65,7 @@ CF_READ_TOKEN             Secret，用于读取 Cloudflare accounts/zones
 GITHUB_DISPATCH_TOKEN     Secret，用于触发 GitHub workflow_dispatch
 ```
 
-`ADMIN_HOST` 必须等于当前环境实际发布的管理域名：preview 对应 `.env.deploy` 中的 `PREVIEW_CUSTOM_DOMAIN`，production 对应 GitHub Actions Variable `PRODUCTION_CUSTOM_DOMAIN`。
+`ADMIN_HOST` 必须等于当前环境实际发布的管理域名：preview 对应 `.env.deploy` 中的 `PREVIEW_CUSTOM_DOMAIN`，production 对应 GitHub Actions Variable `PRODUCTION_CUSTOM_DOMAIN`。部署脚本会从 Cloudflare Zero Trust organization 读取 `ACCESS_TEAM_DOMAIN`，并从 Access application 返回值读取 `ACCESS_AUD`。
 
 配置位置：
 
@@ -73,16 +79,18 @@ Cloudflare Dashboard
 
 ## Cloudflare Access
 
-在 Cloudflare Zero Trust 中分别为 preview 和 production 管理域名创建 Self-hosted application，例如：
+部署脚本会在 Cloudflare Zero Trust 中分别为 preview 和 production 管理域名创建/更新 Self-hosted application，例如：
 
 ```text
-admin-preview.example.com/*
-admin.example.com/*
+admin-preview.example.com
+admin.example.com
 ```
 
-`ADMIN_HOST` 必须配置成对应管理域名。管理后台会拒绝从 `workers.dev` 或其他未受 Access 保护的域名访问。
+Access application 使用 One-time PIN 身份提供者，并创建 allow policy，只包含 `ACCESS_ADMIN_EMAILS` 中列出的邮箱。用户登录时必须能收到对应邮箱的一次性验证码。如果目标 Access app 上存在其他手工 policy，部署会失败，避免意外扩大访问范围。
 
-本项目不会再检查额外邮箱白名单。请在 Cloudflare Access policy 里限制到具体用户、群组或可信邮箱域，不要允许任意邮箱登录管理后台。
+Worker 仍会校验 `ADMIN_HOST`、Access JWT issuer 和 Access JWT audience；即使 Access 或域名入口配置错误，也会 fail closed。不要手动把 Access policy 改成 `Everyone` 或只限制登录方式为 One-time PIN。
+
+这是本仓库提供的默认保护策略。Fork 后如果你选择手工改 Access IdP、policy、域名入口，或关闭 Access，就等于接管这部分安全责任；后续再次运行部署脚本可能覆盖仓库托管的 app 设置，或因检测到手工 policy 而失败。
 
 ## 项目元信息
 
