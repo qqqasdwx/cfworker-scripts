@@ -34,6 +34,7 @@ const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 runStep(npmCommand, ['run', 'generate:projects']);
+runStep(npmCommand, ['run', 'build:admin']);
 runStep(command, ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--remote', '--env', target, '--experimental-provision']);
 
 const accessConfig = provisionAccess();

@@ -73,3 +73,5 @@ npm run db:seed:local
 ```bash
 npm run dev
 ```
+
+`npm run dev` 会先生成项目清单并构建 `admin/` 前端，然后通过 Wrangler 的 `ASSETS` binding 服务 `dist/admin`。如果只改了前端代码，重新运行 `npm run build:admin` 后刷新本地页面即可；如果 Wrangler dev 没有拿到新静态资源，重启 `npm run dev`。

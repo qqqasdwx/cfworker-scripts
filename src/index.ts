@@ -11,7 +11,7 @@ import {
 } from './db';
 import { PROJECTS } from './generated/projects';
 import { dispatchProjectDeployment } from './github';
-import { renderAccessSetup, renderAdminPage } from './html';
+import { renderAccessSetup } from './html';
 import type { CloudflareListResponse, Env, ProjectDefinition, ProjectSettingsRow } from './types';
 
 export default {
@@ -32,7 +32,7 @@ export default {
 
     try {
       if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/admin')) {
-        return html(renderAdminPage(auth.user, { localDevAccessEnabled: env.DEV_ALLOW_LOCAL_ACCESS === 'true' }));
+        return serveAsset(request, env);
       }
 
       if (request.method === 'GET' && url.pathname === '/api/bootstrap') {
@@ -116,7 +116,11 @@ export default {
       }
 
       if (url.pathname === '/favicon.ico') {
-        return new Response(null, { status: 204 });
+        return serveAsset(request, env);
+      }
+
+      if (request.method === 'GET' && !url.pathname.startsWith('/api/')) {
+        return serveAsset(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -384,4 +388,23 @@ function html(markup: string, status = 200): Response {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+async function serveAsset(request: Request, env: Env): Promise<Response> {
+  if (!env.ASSETS) {
+    return html(
+      '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Admin UI 未构建</title></head><body><main style="font-family: sans-serif; max-width: 720px; margin: 48px auto; line-height: 1.7;"><h1>Admin UI 未构建</h1><p>请先运行 <code>npm run build:admin</code>，再启动或部署 Worker。</p></main></body></html>',
+      503,
+    );
+  }
+
+  const response = await env.ASSETS.fetch(request);
+  if (response.status !== 404) {
+    return response;
+  }
+
+  const url = new URL(request.url);
+  url.pathname = '/';
+  url.search = '';
+  return env.ASSETS.fetch(new Request(url, request));
 }

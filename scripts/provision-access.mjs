@@ -63,7 +63,7 @@ async function ensureAccessApplication(idpId) {
     auto_redirect_to_identity: true,
     app_launcher_visible: false,
     http_only_cookie_attribute: true,
-    same_site_cookie_attribute: 'strict',
+    same_site_cookie_attribute: 'lax',
     session_duration: process.env.ACCESS_SESSION_DURATION?.trim() || '24h',
   };
 

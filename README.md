@@ -9,7 +9,9 @@
 ## 目录结构
 
 ```text
-src/                     # 管理后台 Worker
+src/                     # 管理后台 Worker API、Access 鉴权和兜底配置页
+admin/                   # React + Vite + Tailwind 管理后台前端
+dist/admin/              # admin 前端构建产物，部署前生成，不手改
 projects/                # 每个项目一个目录，目录内放 project.json
 scripts/                 # 项目清单生成脚本
 migrations/              # D1 migrations
@@ -44,7 +46,7 @@ PRODUCTION_CUSTOM_DOMAIN  Actions Variable，例如 admin.example.com
 ACCESS_ADMIN_EMAILS       Actions Variable 或 Secret，逗号分隔的管理员邮箱白名单
 ```
 
-`CLOUDFLARE_API_TOKEN` 用于部署管理后台、迁移 D1、绑定自定义域名，并配置 Cloudflare Access。最小权限建议包含 Account 级 `Workers Scripts Edit`、`D1 Edit`、`Access: Apps and Policies Edit`、`Access: Organizations, Identity Providers, and Groups Read`、`Access: Organizations, Identity Providers, and Groups Edit`，以及管理域名所属 Zone 的 `Workers Routes Edit`。`deploy-admin.yml` 会先检查这些值，缺少时直接失败，不会部署出没有自定义域名入口或 Access 保护的管理后台。
+`CLOUDFLARE_API_TOKEN` 用于部署管理后台、迁移 D1、绑定自定义域名，并配置 Cloudflare Access。中文界面的最小权限建议是：账户级 `Workers 脚本 / 编辑`、`D1 / 编辑`、`访问：应用和策略 / 编辑`、`访问：身份提供商 / 编辑`、`访问：组织 / 读取`，以及管理域名所属区域的 `Workers 路由 / 编辑`。英文界面对照是 `Workers Scripts Edit`、`D1 Edit`、`Access: Apps and Policies Edit`、`Access: Identity Providers Edit`、`Access: Organizations Read`、`Workers Routes Edit`。如果 Cloudflare 界面显示旧的合并权限名，可以用 `访问：组织、身份提供商和组`（`Access: Organizations, Identity Providers, and Groups`）替代 `访问：身份提供商` 和 `访问：组织` 两项。更详细的创建步骤见 [README.cli.md](./README.cli.md)。`deploy-admin.yml` 会先检查这些值，缺少时直接失败，不会部署出没有自定义域名入口或 Access 保护的管理后台。
 
 部署脚本会自动注入这些 Worker 运行时校验变量：
 
@@ -87,6 +89,8 @@ admin.example.com
 ```
 
 Access application 使用 One-time PIN 身份提供者，并创建 allow policy，只包含 `ACCESS_ADMIN_EMAILS` 中列出的邮箱。用户登录时必须能收到对应邮箱的一次性验证码。如果目标 Access app 上存在其他手工 policy，部署会失败，避免意外扩大访问范围。
+
+部署脚本会把 Access cookie 配成 `SameSite=Lax`。不要改成 `Strict`，否则浏览器从 Cloudflare Access 登录页跳回管理域名时可能因为不带会话 cookie 进入重定向循环。
 
 Worker 仍会校验 `ADMIN_HOST`、Access JWT issuer 和 Access JWT audience；即使 Access 或域名入口配置错误，也会 fail closed。不要手动把 Access policy 改成 `Everyone` 或只限制登录方式为 One-time PIN。
 
@@ -159,6 +163,7 @@ npm run dev
 ## 常用命令
 
 ```bash
+npm run build:admin
 npm run generate:projects
 npm run typecheck
 npm run dev
@@ -166,4 +171,15 @@ npm run deploy:preview
 npm run deploy:production
 ```
 
-`npm run dev`、`npm run deploy:preview`、`npm run deploy:production`、`npm run typecheck` 都会自动先生成项目清单。
+`npm run dev`、`npm run deploy:preview`、`npm run deploy:production`、`npm run typecheck` 都会自动先生成项目清单并构建 admin 前端。
+
+## 管理后台前端
+
+管理后台前端位于 `admin/`，使用 React、Vite、Tailwind CSS 和 shadcn/ui 风格的本地组件。Worker 通过 `ASSETS` binding 服务 `dist/admin`，所有请求仍先经过 Worker，因此 Cloudflare Access 鉴权、`/api/*` 路由和未授权兜底提示仍由 `src/index.ts` 控制。
+
+前端构建产物在 `dist/admin/`，不要手工修改。需要改 UI 时编辑 `admin/src/`，然后运行：
+
+```bash
+npm run build:admin
+npm run typecheck
+```

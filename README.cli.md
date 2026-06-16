@@ -13,14 +13,39 @@ PREVIEW_CUSTOM_DOMAIN=...
 ACCESS_ADMIN_EMAILS=...
 ```
 
-`CLOUDFLARE_API_TOKEN` 的最小权限建议是：
+`CLOUDFLARE_API_TOKEN` 用于部署 Worker、迁移远程 D1、绑定自定义域名，并创建/更新 Cloudflare Access。去 Cloudflare Dashboard 创建自定义令牌：
 
-- Account: `Workers Scripts Edit`
-- Account: `D1 Edit`
-- Account: `Access: Apps and Policies Edit`
-- Account: `Access: Organizations, Identity Providers, and Groups Read`
-- Account: `Access: Organizations, Identity Providers, and Groups Edit`
-- Zone: `Workers Routes Edit`，限制到 `PREVIEW_CUSTOM_DOMAIN` 所属 Zone
+```text
+My Profile -> API Tokens -> Create Token -> Custom token
+```
+
+令牌名称建议填：
+
+```text
+cfworker-scripts-preview-deploy
+```
+
+中文界面按下面添加权限，右侧权限级别按表格选择：
+
+| 资源类型 | 中文界面权限名称 | 英文对照 | 级别 | 用途 |
+| --- | --- | --- | --- | --- |
+| 账户 | `Workers 脚本` | `Workers Scripts` | `编辑` | 创建/更新 `cfworker-scripts-admin-preview` |
+| 账户 | `D1` | `D1` | `编辑` | 执行远程 D1 migration 和自动 provision |
+| 账户 | `访问：应用和策略` | `Access: Apps and Policies` | `编辑` | 创建/更新 Access self-hosted application 和 allow policy |
+| 账户 | `访问：身份提供商` | `Access: Identity Providers` | `编辑` | 创建/复用 One-time PIN 身份提供商 |
+| 账户 | `访问：组织` | `Access: Organizations` | `读取` | 读取 Zero Trust organization 的 team domain |
+| 区域 | `Workers 路由` | `Workers Routes` | `编辑` | 把 Worker 绑定到 `PREVIEW_CUSTOM_DOMAIN` |
+
+如果 Cloudflare 界面显示旧的合并权限名，可以用 `访问：组织、身份提供商和组`（`Access: Organizations, Identity Providers, and Groups`）替代上面 `访问：身份提供商` 和 `访问：组织` 两行，并同时授予 `读取` 和 `编辑`。
+
+资源范围建议这样选：
+
+```text
+账户资源：包括 -> 特定帐户 -> 选择 CLOUDFLARE_ACCOUNT_ID 对应的账号
+区域资源：包括 -> 特定区域 -> 选择 PREVIEW_CUSTOM_DOMAIN 所属的父级 zone
+```
+
+例如 `PREVIEW_CUSTOM_DOMAIN=admin-preview.example.com`，区域资源就选 `example.com`。如果只是先调试，也可以临时选择该账号的所有区域，但权限范围更大。客户端 IP 地址筛选保持空白，除非你确定部署机器的公网 IP 固定。
 
 `CLOUDFLARE_ACCOUNT_ID` 需要指向要部署的 Cloudflare 账号。可以使用 `.env.deploy` 文件，也可以直接在 shell 里导出，或临时写在命令前。
 
@@ -80,9 +105,10 @@ npm run deploy:preview
 以上两种方式最终都会执行同一个部署脚本。这个命令会：
 
 1. 生成项目清单
-2. 远程迁移 D1
-3. 创建/更新 Cloudflare Access One-time PIN 保护和邮箱白名单 policy
-4. 创建/更新 `cfworker-scripts-admin-preview`，注入 Access 校验变量，并发布到 `PREVIEW_CUSTOM_DOMAIN`
+2. 构建 React admin 前端到 `dist/admin`
+3. 远程迁移 D1
+4. 创建/更新 Cloudflare Access One-time PIN 保护和邮箱白名单 policy
+5. 创建/更新 `cfworker-scripts-admin-preview`，上传 `dist/admin` 静态资源，注入 Access 校验变量，并发布到 `PREVIEW_CUSTOM_DOMAIN`
 
 `preview` 是真实线上 Worker，适合验证 Cloudflare Access、Worker Variables、Secrets 和远程 D1 行为。
 

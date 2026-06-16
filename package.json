@@ -5,20 +5,40 @@
   "type": "module",
   "scripts": {
     "generate:projects": "node scripts/generate-projects-manifest.mjs",
+    "build:admin": "vite build --config admin/vite.config.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "wrangler d1 execute DB --local --file=./seed.local.sql",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --env preview --experimental-provision",
     "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --experimental-provision",
-    "predev": "npm run generate:projects",
+    "predev": "npm run generate:projects && npm run build:admin",
     "dev": "wrangler dev",
     "deploy:preview": "node scripts/deploy-admin.mjs preview",
     "deploy:production": "node scripts/deploy-admin.mjs production",
-    "pretypecheck": "npm run generate:projects",
-    "typecheck": "tsc --noEmit"
+    "pretypecheck": "npm run generate:projects && npm run build:admin",
+    "typecheck": "tsc --noEmit && tsc -p admin/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260521.0",
-    "typescript": "^5.8.3",
+    "@playwright/test": "^1.61.0",
+    "@tailwindcss/postcss": "^4.3.1",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "autoprefixer": "^10.5.0",
+    "postcss": "^8.5.15",
+    "tailwindcss": "^4.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.16",
     "wrangler": "^4.18.0"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.17",
+    "@radix-ui/react-slot": "^1.3.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.18.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "tailwind-merge": "^3.6.0"
   }
 }

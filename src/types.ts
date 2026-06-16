@@ -10,6 +10,7 @@ export interface Env {
   CF_READ_TOKEN?: string;
   DEV_ALLOW_LOCAL_ACCESS?: string;
   DB?: D1Database;
+  ASSETS?: Fetcher;
 }
 
 export interface AccessUser {
