@@ -1,6 +1,9 @@
 INSERT INTO project_settings (
   project_id,
   enabled,
+  access_enabled,
+  runtime_status,
+  last_status_checked_at,
   account_id,
   zone_id,
   zone_name,
@@ -11,6 +14,9 @@ INSERT INTO project_settings (
 ) VALUES (
   'portal',
   1,
+  0,
+  'running',
+  '2026-05-21T09:27:00.000Z',
   'dev-account-main',
   'zone-main-a-com',
   'a.com',
@@ -20,6 +26,9 @@ INSERT INTO project_settings (
   '2026-05-21T09:10:00.000Z'
 ) ON CONFLICT(project_id) DO UPDATE SET
   enabled = excluded.enabled,
+  access_enabled = excluded.access_enabled,
+  runtime_status = excluded.runtime_status,
+  last_status_checked_at = excluded.last_status_checked_at,
   account_id = excluded.account_id,
   zone_id = excluded.zone_id,
   zone_name = excluded.zone_name,
@@ -38,6 +47,9 @@ INSERT OR REPLACE INTO deployments (
   worker_name,
   requested_by,
   message,
+  github_run_id,
+  github_run_url,
+  completed_at,
   created_at,
   updated_at
 ) VALUES
@@ -52,6 +64,9 @@ INSERT OR REPLACE INTO deployments (
     'tools-portal',
     'local-dev@example.test',
     '示例：部署成功，已绑定 tools.a.com。',
+    '1000000003',
+    'https://github.com/qqqasdwx/cfworker-scripts/actions/runs/1000000003',
+    '2026-05-21T09:26:00.000Z',
     '2026-05-21T09:24:00.000Z',
     '2026-05-21T09:26:00.000Z'
   ),
@@ -66,6 +81,9 @@ INSERT OR REPLACE INTO deployments (
     'tools-portal',
     'local-dev@example.test',
     '示例：GitHub dispatch 未配置时会显示失败或阻塞信息。',
+    '1000000002',
+    'https://github.com/qqqasdwx/cfworker-scripts/actions/runs/1000000002',
+    '2026-05-21T08:43:00.000Z',
     '2026-05-21T08:42:00.000Z',
     '2026-05-21T08:43:00.000Z'
   ),
@@ -80,6 +98,39 @@ INSERT OR REPLACE INTO deployments (
     'tools-portal',
     'local-dev@example.test',
     '示例：缺少目标账号或域名配置。',
+    '',
+    '',
+    '2026-05-21T08:05:00.000Z',
     '2026-05-21T08:05:00.000Z',
     '2026-05-21T08:05:00.000Z'
   );
+
+INSERT OR REPLACE INTO project_runtime_states (
+  project_id,
+  worker_name,
+  status,
+  worker_exists,
+  route_exists,
+  route_id,
+  route_pattern,
+  hostname,
+  access_enabled,
+  access_app_id,
+  last_error,
+  checked_at,
+  updated_at
+) VALUES (
+  'portal',
+  'tools-portal',
+  'running',
+  1,
+  1,
+  'dev-route-tools-a-com',
+  'tools.a.com/*',
+  'tools.a.com',
+  0,
+  '',
+  '',
+  '2026-05-21T09:27:00.000Z',
+  '2026-05-21T09:27:00.000Z'
+);

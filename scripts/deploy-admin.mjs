@@ -53,6 +53,8 @@ runStep(command, [
   `ACCESS_TEAM_DOMAIN:${accessConfig.ACCESS_TEAM_DOMAIN}`,
   '--var',
   `ACCESS_AUD:${accessConfig.ACCESS_AUD}`,
+  '--var',
+  `ACCESS_ADMIN_EMAILS:${process.env.ACCESS_ADMIN_EMAILS.trim()}`,
 ]);
 
 function runStep(stepCommand, args) {

@@ -86,7 +86,7 @@ npm run deploy:preview
 
 这套 Access 配置是仓库提供的默认保护策略。如果你在 Cloudflare Dashboard 里手工改 IdP、policy、域名入口，或关闭 Access，就由你负责确认安全性；后续再次运行部署脚本可能覆盖仓库托管的 app 设置，或因为存在手工 policy 而停止。
 
-`CF_READ_TOKEN`、GitHub token 等其他 Worker 运行时配置不放在 `.env.deploy`。部署后到 Cloudflare Dashboard 的对应 Worker 环境里配置，或确认后用 Wrangler 命令写入。
+`CF_READ_TOKEN`、GitHub token 等其他 Worker 运行时配置不参与管理后台部署本身。部署后可以到 Cloudflare Dashboard 的对应 Worker 环境里配置，也可以确认后用本仓库脚本写入。
 
 ## 方式二：命令前临时传变量
 
@@ -116,11 +116,79 @@ npm run deploy:preview
 
 部署后，还要到 `cfworker-scripts-admin-preview` 对应的 Cloudflare Dashboard 里配置项目部署相关的运行时变量和 Secrets。管理页自身需要的 `ADMIN_HOST`、`ACCESS_TEAM_DOMAIN`、`ACCESS_AUD` 已由部署脚本写入。
 
+项目部署触发固定使用本仓库 `.github/workflows/deploy-project.yml`。部署后配置：
+
+```text
+GITHUB_REPOSITORY         文本变量，当前仓库，例如 qqqasdwx/cfworker-scripts
+GITHUB_OWNER              文本变量，可选；未设置 GITHUB_REPOSITORY 时使用
+GITHUB_REPO               文本变量，可选；未设置 GITHUB_REPOSITORY 时使用
+GITHUB_WORKFLOW_FILE      文本变量，可选，默认 deploy-project.yml
+GITHUB_REF                文本变量，可选，默认 master
+GITHUB_DISPATCH_TOKEN     Secret，可触发本仓库 Actions 的 token
+DEPLOY_CALLBACK_TOKEN     Secret，workflow 回写部署最终状态
+```
+
+多仓库和外部仓库接入暂缓到第二阶段。
+
+`DEPLOY_CALLBACK_TOKEN` 还要以同名 GitHub Actions Secret 配置到本仓库，值必须和 Worker Secret 一致。
+
+如果这些值已经写在 `.env.deploy` 或当前 shell 中，可以先做本地预检：
+
+```bash
+npm run check:phase1-preview-env
+```
+
+确认会修改 preview Worker 运行时配置后，可用脚本写入 preview Worker secrets：
+
+```bash
+npm run configure:preview-runtime
+```
+
+这个脚本会把 `GITHUB_REPOSITORY`、`GITHUB_OWNER`、`GITHUB_REPO`、`GITHUB_WORKFLOW_FILE`、`GITHUB_REF`、`GITHUB_DISPATCH_TOKEN`、`DEPLOY_CALLBACK_TOKEN`、`CF_READ_TOKEN`、`CF_MANAGE_TOKEN` 中已配置的值写入 `cfworker-scripts-admin-preview`。为避免把 token 暴露成明文变量，脚本统一使用 Wrangler secret 写入；Worker 读取方式不变。GitHub Actions 侧的 repository secrets/variables 不由这个脚本管理。
+
 如果是测试项目配置里的账号和 Zone 下拉框，再加：
 
 - `CF_READ_TOKEN`
 
-`CF_READ_TOKEN` 只读账号和 Zone，最小权限是 `Account Settings Read` 和 `Zone Read`。具体说明见 [README.dev.md](./README.dev.md)。
+如果要刷新项目真实 runtime 状态、停止/恢复 Worker route、开启/关闭项目级 Access，再加：
+
+- `CF_MANAGE_TOKEN`
+
+`CF_READ_TOKEN` 只读账号和 Zone，用于项目配置弹窗里的账号与 Zone 下拉。它应单独创建，不要复用部署用的 `CLOUDFLARE_API_TOKEN`。
+
+创建位置：
+
+```text
+Cloudflare Dashboard
+-> 我的个人资料
+-> API 令牌
+-> 创建令牌
+-> 自定义令牌
+```
+
+最小权限：
+
+```text
+账户 -> 账户设置 -> 读取
+区域 -> 区域（Zone） -> 读取
+```
+
+英文对照：
+
+```text
+Account -> Account Settings -> Read
+Zone -> Zone -> Read
+```
+
+资源范围：
+
+- 账户资源：选择当前管理后台所在的 Cloudflare 账户。
+- 区域资源：选择项目配置下拉框需要显示的 Zone。多个 Zone 可以逐个选择；只是调试时也可以临时选择该账户的所有区域。
+- 客户端 IP 地址筛选：保持空白，除非部署和访问 Worker 的出口公网 IP 固定。
+
+不需要授予 `编辑`、`DNS 写入`、`Workers 脚本`、`Workers 路由`、`D1` 等权限。更多本地调试说明见 [README.dev.md](./README.dev.md)。
+
+`CF_MANAGE_TOKEN` 建议单独创建，范围限制在需要管理项目的账号和 Zone。最小权限：账户级 `Workers 脚本 / 读取`、`访问：应用和策略 / 编辑`、`访问：身份提供商 / 编辑`，区域级 `Workers 路由 / 编辑`。
 
 ## 和生产的区别
 

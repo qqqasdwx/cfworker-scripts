@@ -1,6 +1,11 @@
 # cfworker-scripts
 
-这个仓库默认部署一个 Cloudflare Worker 管理后台。公开工具箱首页和其他工具都放在 `projects/` 目录下，作为独立项目由管理后台触发 GitHub Actions 可选部署。
+> [!IMPORTANT]
+> **项目已于 2026-08-09 归档。** 此仓库不再维护或部署，原 preview Worker、自定义域名绑定、Access 应用和 D1 数据库均已移除。现有源码和文档仅作为历史设计与实现记录保留，本文其余部署说明不应视为当前可用的操作指南。
+
+这个仓库默认部署一个 Cloudflare Worker 管理后台。第一阶段定位是 local 单仓库多项目管理后台：项目代码、项目元信息和统一部署 workflow 都在本仓库内，后台负责选择项目、保存目标域名、触发真实 GitHub Actions 部署、查看状态，并控制业务启停、线上入口启停和项目级 Cloudflare Access。
+
+直接使用 GitHub Actions 页面只能触发 workflow，不能集中保存项目目标、展示 Cloudflare runtime/Access 状态，也不能提供可恢复的入口停止和项目级 Access 开关。这个后台补齐的是这些运行期管理能力。
 
 管理后台不内置密码登录，只接受 Cloudflare Access 保护后的请求。没有有效 Access JWT，或访问域名不是 `ADMIN_HOST` 时，页面只显示配置提示，所有 `/api/*` 返回 `403`。
 
@@ -17,7 +22,7 @@ scripts/                 # 项目清单生成脚本
 migrations/              # D1 migrations
 .github/workflows/
   deploy-admin.yml       # 部署管理后台
-  deploy-project.yml     # 项目部署 workflow 模板
+  deploy-project.yml     # 第一阶段 local Worker 项目部署 workflow
 ```
 
 ## 线上环境
@@ -59,13 +64,24 @@ ACCESS_AUD                文本变量，Access 应用的 Audience Tag
 其他 Worker 运行时配置，preview 和 production 都要分别配置：
 
 ```text
-GITHUB_OWNER              文本变量，GitHub owner 或组织名
-GITHUB_REPO               文本变量，本仓库名
-GITHUB_WORKFLOW_FILE      文本变量，通常是 deploy-project.yml
+GITHUB_REPOSITORY         文本变量，当前仓库，例如 qqqasdwx/cfworker-scripts
+GITHUB_OWNER              文本变量，可选；未设置 GITHUB_REPOSITORY 时使用
+GITHUB_REPO               文本变量，可选；未设置 GITHUB_REPOSITORY 时使用
+GITHUB_WORKFLOW_FILE      文本变量，可选，默认 deploy-project.yml
 GITHUB_REF                文本变量，可选，默认 master
 CF_READ_TOKEN             Secret，用于读取 Cloudflare accounts/zones
+CF_MANAGE_TOKEN           Secret，用于项目状态刷新、route 启停和项目级 Access
 GITHUB_DISPATCH_TOKEN     Secret，用于触发 GitHub workflow_dispatch
+DEPLOY_CALLBACK_TOKEN     Secret，deploy-project.yml 回写部署结果时使用
 ```
+
+第一阶段固定触发本仓库的 `.github/workflows/deploy-project.yml`。多仓库和外部仓库接入暂缓到第二阶段。
+
+`DEPLOY_CALLBACK_TOKEN` 需要在两个地方配置为相同值：preview/production Worker Secret，以及 GitHub Actions Secret。workflow 完成后会调用管理后台 `/api/deployments/<id>/callback` 写回 `succeeded` 或 `failed`；callback 失败不会改变 GitHub Actions 本身的成功/失败结论，后台仍会用 GitHub run 查询作为兜底同步机制。
+
+`CF_READ_TOKEN` 是项目配置下拉框使用的 Cloudflare 只读 token。创建位置是 `Cloudflare Dashboard -> 我的个人资料 -> API 令牌 -> 创建令牌 -> 自定义令牌`，最小权限是中文界面 `账户 / 账户设置 / 读取` 和 `区域 / 区域（Zone） / 读取`，英文对照是 `Account / Account Settings / Read` 和 `Zone / Zone / Read`。账户资源选择当前管理后台所在账号；区域资源选择需要显示在下拉框里的 Zone。它不需要 `编辑`、`DNS 写入`、`Workers` 或 `D1` 权限，也不要复用部署用的 `CLOUDFLARE_API_TOKEN`。
+
+`CF_MANAGE_TOKEN` 用于项目运行状态刷新、删除/恢复 Worker route、创建/删除项目级 Access application。建议单独创建，最小权限覆盖需要管理的账号和 Zone：账户级 `Workers 脚本 / 读取`、`访问：应用和策略 / 编辑`、`访问：身份提供商 / 编辑`，区域级 `Workers 路由 / 编辑`。如果只想调下拉框，可以先不配置它。
 
 `ADMIN_HOST` 必须等于当前环境实际发布的管理域名：preview 对应 `.env.deploy` 中的 `PREVIEW_CUSTOM_DOMAIN`，production 对应 GitHub Actions Variable `PRODUCTION_CUSTOM_DOMAIN`。部署脚本会从 Cloudflare Zero Trust organization 读取 `ACCESS_TEAM_DOMAIN`，并从 Access application 返回值读取 `ACCESS_AUD`。
 
@@ -98,7 +114,7 @@ Worker 仍会校验 `ADMIN_HOST`、Access JWT issuer 和 Access JWT audience；�
 
 ## 项目元信息
 
-项目名称、简介、目录、类型、默认 Worker/Pages 名称都来自项目目录里的 `project.json`，不在管理页面里维护。
+项目名称、简介、来源目录、构建方式、部署运行时和默认 Worker 名称都来自项目目录里的 `project.json`，不在管理页面里维护。旧项目没有 `source`、`build`、`deploy` 时仍按 local Worker 默认读取。
 
 示例：
 
@@ -106,11 +122,25 @@ Worker 仍会校验 `ADMIN_HOST`、Access JWT issuer 和 Access JWT audience；�
 {
   "id": "portal",
   "name": "工具箱首页",
-  "description": "公开工具入口页面，后续作为普通项目可选部署。",
-  "type": "portal",
-  "targetName": "tools-portal"
+  "description": "公开工具入口页面，第一阶段作为 local Worker 端到端部署样例。",
+  "type": "worker",
+  "targetName": "tools-portal",
+  "source": {
+    "type": "local",
+    "directory": "projects/portal"
+  },
+  "build": {
+    "command": "",
+    "output": ""
+  },
+  "deploy": {
+    "runtime": "worker",
+    "entrypoint": "src/index.ts"
+  }
 }
 ```
+
+第一阶段只实际部署 `deploy.runtime=worker`。不支持的 runtime 会在后台部署按钮和 GitHub workflow 中给出明确错误。
 
 管理页面只维护运行时配置：
 
@@ -122,14 +152,32 @@ zone_name
 hostname_prefix
 hostname
 deployment history
+runtime status
+project access status
 ```
 
 域名按“前缀 + Zone”配置。如果 Zone 是 `a.com`，输入前缀 `b`，最终域名就是 `b.a.com`。
+
+线上入口停止策略是删除 `hostname/*` Worker route，并把 route pattern 保存在 D1。恢复入口会重新创建 route，不删除 Worker script。
+
+项目级 Access 与管理后台 Access 分开管理。第一阶段的标记规则：
+
+```text
+Access application name: cfworker-scripts-project-<project_id>
+Access policy name:      Allow cfworker project <project_id>
+Identity provider name:  cfworker-scripts OTP
+D1 runtime state:        project_runtime_states.access_app_id
+```
+
+关闭项目 Access 时只删除名称符合 `cfworker-scripts-project-<project_id>` 的应用；如果同 hostname 已存在其他 Access application，后台会拒绝覆盖或删除。
+
+部署 workflow 不接收任何 Cloudflare Access 凭证，也不会通过 `workflow_dispatch.inputs` 修改 Access。项目级 Access 只能通过后台里的显式 Access 开关创建或删除。
 
 ## 本地开发
 
 更细的本地配置说明见 [README.dev.md](./README.dev.md)。
 如果需要测试 Cloudflare Access、远程 D1 或 Dashboard 变量，请看 [CLI 部署说明](./README.cli.md)。
+常见失败处理见 [第一阶段故障排查](./docs/troubleshooting.md)。
 
 安装依赖：
 
@@ -165,11 +213,20 @@ npm run dev
 ```bash
 npm run build:admin
 npm run generate:projects
+npm run check:phase1-preview-env
+npm run configure:preview-runtime
+npm run verify:phase1
 npm run typecheck
 npm run dev
 npm run deploy:preview
 npm run deploy:production
 ```
+
+`npm run verify:phase1` 是第一阶段离线不变量检查，覆盖项目配置、manifest、migration、API 路由、部署 workflow、Cloudflare 管理模块、后台操作入口和文档一致性。
+
+`npm run check:phase1-preview-env` 只检查 `.env.deploy` 和当前 shell 中第一阶段 preview/e2e 所需变量是否存在且格式合理，不调用 Cloudflare 或 GitHub，也不会输出 secret 值。
+
+`npm run configure:preview-runtime` 会把第一阶段项目部署所需的 runtime 配置写入 preview Worker secrets，会修改真实 Cloudflare Worker 配置，执行前先确认目标环境。
 
 `npm run dev`、`npm run deploy:preview`、`npm run deploy:production`、`npm run typecheck` 都会自动先生成项目清单并构建 admin 前端。
 

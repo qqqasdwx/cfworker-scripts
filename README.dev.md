@@ -24,12 +24,14 @@ DEV_ALLOW_LOCAL_ACCESS=true
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
-- `ACCESS_ADMIN_EMAILS`
 - `ADMIN_HOST`
 - `ACCESS_TEAM_DOMAIN`
 - `ACCESS_AUD`
 
 没有配置时，本地页面会按 fail-closed 方式提示，这是正常行为。
+
+`ACCESS_ADMIN_EMAILS` 只有在本地测试项目级 Access 开关时才需要。
+`DEPLOY_CALLBACK_TOKEN` 只有在本地测试 workflow 回写 API 时才需要。
 
 如果你需要测试 Cloudflare Access、远程 D1、或者 Cloudflare Dashboard 变量，请切到 [CLI 部署](./README.cli.md)。CLI 部署会自动创建/更新 One-time PIN Access application 和邮箱白名单 policy。
 
@@ -46,10 +48,37 @@ CF_READ_TOKEN=...
 - `GET /client/v4/accounts`
 - `GET /client/v4/zones?account.id=...`
 
-建议至少授予这些只读权限：
+创建位置：
 
-- `Account Settings Read`
-- `Zone Read`
+```text
+Cloudflare Dashboard
+-> 我的个人资料
+-> API 令牌
+-> 创建令牌
+-> 自定义令牌
+```
+
+最小权限：
+
+```text
+账户 -> 账户设置 -> 读取
+区域 -> 区域（Zone） -> 读取
+```
+
+英文对照：
+
+```text
+Account -> Account Settings -> Read
+Zone -> Zone -> Read
+```
+
+资源范围：
+
+- 账户资源：选择当前管理后台所在的 Cloudflare 账户。
+- 区域资源：选择项目配置下拉框需要显示的 Zone。多个 Zone 可以逐个选择；只是调试时也可以临时选择该账户的所有区域。
+- 客户端 IP 地址筛选：保持空白，除非部署和访问 Worker 的出口公网 IP 固定。
+
+不需要授予 `编辑`、`DNS 写入`、`Workers 脚本`、`Workers 路由`、`D1` 等权限。
 
 官方说明：
 
@@ -57,7 +86,20 @@ CF_READ_TOKEN=...
 - [List Accounts](https://developers.cloudflare.com/api/resources/accounts/methods/list/)
 - [List Zones](https://developers.cloudflare.com/api/resources/zones/methods/list/)
 
-建议单独建一个只读 token，不要复用部署 token。
+建议单独建一个只读 token，不要复用部署 token 或 `CLOUDFLARE_API_TOKEN`。
+
+## 可选的 Cloudflare 管理 token
+
+如果要在本地直接测试这些真实线上动作，再加：
+
+```bash
+CF_MANAGE_TOKEN=...
+ACCESS_ADMIN_EMAILS=admin@example.com
+```
+
+`CF_MANAGE_TOKEN` 会执行项目状态刷新、删除/恢复 Worker route、创建/删除项目级 Access application。最小权限：账户级 `Workers 脚本 / 读取`、`访问：应用和策略 / 编辑`、`访问：身份提供商 / 编辑`，区域级 `Workers 路由 / 编辑`。
+
+这些动作会修改真实 Cloudflare 资源。只想调 UI 时不要配置 `CF_MANAGE_TOKEN`。
 
 ## 本地 D1
 

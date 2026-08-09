@@ -5,6 +5,7 @@ import type {
   DeploymentRow,
   DispatchResult,
   ProjectSettingsInput,
+  ProjectRuntimeStateRow,
   ProjectView,
 } from '../types';
 
@@ -52,4 +53,48 @@ export function createDeployment(input: ProjectSettingsInput) {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+export function syncDeployment(deploymentId: string) {
+  return api<{ deployment: DeploymentRow }>(`/api/deployments/${encodeURIComponent(deploymentId)}/sync`, {
+    method: 'POST',
+  });
+}
+
+export function refreshProject(projectId: string) {
+  return api<{ project: ProjectView; runtimeState: ProjectRuntimeStateRow }>(
+    `/api/projects/${encodeURIComponent(projectId)}/refresh`,
+    { method: 'POST' },
+  );
+}
+
+export function setProjectEnabled(projectId: string, enabled: boolean) {
+  return api<{ project: ProjectView }>(`/api/projects/${encodeURIComponent(projectId)}/enabled`, {
+    method: 'POST',
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function stopProjectRuntime(projectId: string) {
+  return api<{ runtimeState: ProjectRuntimeStateRow }>(
+    `/api/projects/${encodeURIComponent(projectId)}/runtime/stop`,
+    { method: 'POST' },
+  );
+}
+
+export function restoreProjectRuntime(projectId: string) {
+  return api<{ runtimeState: ProjectRuntimeStateRow }>(
+    `/api/projects/${encodeURIComponent(projectId)}/runtime/restore`,
+    { method: 'POST' },
+  );
+}
+
+export function setProjectAccess(projectId: string, enabled: boolean) {
+  return api<{ project: ProjectView; runtimeState: ProjectRuntimeStateRow }>(
+    `/api/projects/${encodeURIComponent(projectId)}/access`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    },
+  );
 }

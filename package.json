@@ -10,6 +10,9 @@
     "db:seed:local": "wrangler d1 execute DB --local --file=./seed.local.sql",
     "db:migrate:preview": "wrangler d1 migrations apply DB --remote --env preview --experimental-provision",
     "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production --experimental-provision",
+    "check:phase1-preview-env": "node scripts/check-phase1-preview-env.mjs",
+    "configure:preview-runtime": "node scripts/configure-preview-runtime.mjs preview",
+    "verify:phase1": "node scripts/verify-phase1.mjs",
     "predev": "npm run generate:projects && npm run build:admin",
     "dev": "wrangler dev",
     "deploy:preview": "node scripts/deploy-admin.mjs preview",
@@ -39,6 +42,7 @@
     "lucide-react": "^1.18.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
+    "react-markdown": "^10.1.0",
     "tailwind-merge": "^3.6.0"
   }
 }
